@@ -1,0 +1,10 @@
+# BerthBadlo — separate Worker in the same Cloudflare account (ayodhya-711).
+# Own script, own assets, no secrets, no shared database. Keyless build:
+# the app runs local-first; Supabase/analytics keys are optional at build time.
+name = "berthbadlo"
+account_id = "71102e7a2d820fb4ca21119099163dfc"
+compatibility_date = "2026-09-01"
+
+[assets]
+directory = "./dist/cf"
+not_found_handling = "single-page-application"

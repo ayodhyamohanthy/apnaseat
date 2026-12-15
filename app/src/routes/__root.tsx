@@ -23,7 +23,7 @@ export const Route = createRootRoute({
       { title: translate(DEFAULT_LANG, 'meta.title') },
       { name: 'mobile-web-app-capable', content: 'yes' },
       { name: 'apple-mobile-web-app-capable', content: 'yes' },
-      { name: 'apple-mobile-web-app-title', content: 'SeatSwap' },
+      { name: 'apple-mobile-web-app-title', content: 'BerthBadlo' },
       { name: 'apple-mobile-web-app-status-bar-style', content: 'default' },
       /* Link previews (WhatsApp/iMessage/social): canonical domain is
          toyoufromme.website (docs/16 Cloudflare zone). og:image is a static
@@ -35,7 +35,7 @@ export const Route = createRootRoute({
       { property: 'og:image', content: 'https://toyoufromme.website/og-image.png' },
       { property: 'og:image:width', content: '1200' },
       { property: 'og:image:height', content: '630' },
-      { property: 'og:image:alt', content: 'SeatSwap - swap your berth with someone on your train.' },
+      { property: 'og:image:alt', content: 'BerthBadlo - swap your berth with someone on your train.' },
       { name: 'twitter:card', content: 'summary_large_image' },
       { name: 'twitter:title', content: translate(DEFAULT_LANG, 'meta.title') },
       { name: 'twitter:description', content: translate(DEFAULT_LANG, 'meta.description') },

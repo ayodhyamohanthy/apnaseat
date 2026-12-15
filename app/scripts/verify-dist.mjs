@@ -39,7 +39,7 @@ check(html.includes('#1F6B45'), 'index.html is missing the theme colour #1F6B45'
 check(html.includes('viewport-fit=cover'), 'index.html is missing the phone viewport meta')
 check(html.includes('apple-mobile-web-app-capable'), 'index.html is missing the iOS install meta')
 check(html.includes('icons/icon-192.png'), 'index.html is missing the icon link')
-check(html.includes('SeatSwap'), 'index.html is missing the wordmark')
+check(html.includes('BerthBadlo'), 'index.html is missing the wordmark')
 check(html.includes('seatswap.easy.v1'), 'index.html is missing the easy-mode boot script')
 /* Bottom tabs (AGENTS.md rule 12) must exist in the prerendered shell. */
 for (const tab of ['href="/"', 'href="/swaps"', 'href="/profile"']) {
@@ -62,8 +62,8 @@ check(existsSync(join(cfDist, '_headers')), 'dist/cf/_headers is missing (Cloudf
 
 /* 2. Manifest --------------------------------------------------------- */
 const manifest = JSON.parse(read('manifest.webmanifest') || '{}')
-check(manifest.name === 'SeatSwap', 'manifest name must be SeatSwap')
-check(manifest.short_name === 'SeatSwap', 'manifest short_name must be SeatSwap')
+check(manifest.name === 'BerthBadlo', 'manifest name must be SeatSwap')
+check(manifest.short_name === 'BerthBadlo', 'manifest short_name must be SeatSwap')
 check(manifest.display === 'standalone', 'manifest display must be standalone')
 check(manifest.theme_color === '#1F6B45', 'manifest theme_color must be #1F6B45')
 check(manifest.background_color === '#FAF6EE', 'manifest background_color must be #FAF6EE')

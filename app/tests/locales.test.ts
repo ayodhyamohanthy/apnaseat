@@ -72,8 +72,8 @@ describe('locale catalogs', () => {
   })
 
   it('keeps the mandated footer disclaimer (rule 11)', () => {
-    expect(CATALOGS.en.footer.line2).toBe('SeatSwap is not an official railway service.')
-    expect(CATALOGS.hi.footer.line2).toBe('SeatSwap is not an official railway service.')
+    expect(CATALOGS.en.footer.line2).toBe('BerthBadlo is not an official railway service.')
+    expect(CATALOGS.hi.footer.line2).toBe('BerthBadlo is not an official railway service.')
     expect(CATALOGS.en.footer.line1.toLowerCase()).toContain('ticket')
   })
 
