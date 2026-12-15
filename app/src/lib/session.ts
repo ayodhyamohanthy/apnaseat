@@ -153,7 +153,20 @@ function emit(event: AuthEvent, user: SessionUser | null): void {
 /** Start Google OAuth. Returns the provider URL when a client exists. */
 export async function signInWithGoogle(): Promise<{ url: string | null; localFirst: boolean }> {
   const client = await getSupabase()
-  if (!client) return { url: null, localFirst: true }
+  if (!client) {
+    /* No Supabase project: use this app's own Worker when it has Google
+       sign-in configured, and stay local-first when it does not. */
+    try {
+      const res = await fetch('/api/health', { credentials: 'same-origin' })
+      if (res.ok) {
+        const health = (await res.json()) as { auth?: boolean }
+        if (health.auth) return { url: '/auth/google/start', localFirst: false }
+      }
+    } catch {
+      /* offline: fall through to local-first */
+    }
+    return { url: null, localFirst: true }
+  }
   const redirectTo = typeof window === 'undefined' ? undefined : `${window.location.origin}/signin`
   const { data, error } = await client.auth.signInWithOAuth({
     provider: 'google',
