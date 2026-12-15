@@ -220,7 +220,7 @@ describe('privacy wording (rule 13)', () => {
 
 describe('positioning and navigation (rules 11, 12)', () => {
   it('carries the mandated footer line on setup screens', () => {
-    expect(en.footer.line2).toBe('BerthBadlo is not an official railway service.')
+    expect(en.footer.line2).toBe('ApnaSeat is not an official railway service.')
   })
 
   it('has exactly three bottom tabs', () => {

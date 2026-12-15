@@ -50,8 +50,8 @@ export default defineConfig({
         'icons/maskable-512.png',
       ],
       manifest: {
-        name: 'BerthBadlo',
-        short_name: 'BerthBadlo',
+        name: 'ApnaSeat',
+        short_name: 'ApnaSeat',
         description:
           'Tell us what berth you want. We find people on your train who want to swap. You pay ₹99 only when someone says yes.',
         /* Source tag so installs are attributable in analytics (docs/17).

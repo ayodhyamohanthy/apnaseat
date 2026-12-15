@@ -53,7 +53,7 @@ function ShareCardScreen() {
     if (navigator.share) {
       try {
         trackEvent('share_clicked', { platform: 'native', context: 'swap' })
-        await navigator.share({ title: 'BerthBadlo', text, url: link })
+        await navigator.share({ title: 'ApnaSeat', text, url: link })
         return
       } catch {
         /* user closed the sheet — fall through to copy */

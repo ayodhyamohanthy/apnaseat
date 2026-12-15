@@ -19,7 +19,7 @@ describe('azure translator draft pipeline', () => {
     expect(placeholdersOf('Pay {amount} to {name}')).toEqual(['{amount}', '{name}'])
   })
   it('flags banned words in drafts', () => {
-    const { banned } = scanDraft({ a: 'show your pass please', 'footer.line2': 'BerthBadlo is not an official railway service.' })
+    const { banned } = scanDraft({ a: 'show your pass please', 'footer.line2': 'ApnaSeat is not an official railway service.' })
     expect(banned.length).toBe(1)
   })
 })
