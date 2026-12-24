@@ -1,0 +1,49 @@
+# supabase-keepalive — stops the apnaseat Supabase project being paused for inactivity.
+#
+# Supabase pauses free-tier projects after 7 days with no activity. This job makes
+# one real REST request a day, which Supabase counts as activity. Project: apnaseat
+# (ref vreqexpevguunociqhqx). It was paused on 2026-12-24 and took the live app down.
+#
+# The key below is the PUBLISHABLE key, which Supabase documents as safe to expose
+# publicly ("This key is safe to use in a browser if you have enabled Row Level
+# Security"). No secret or service-role key is used or stored here. It only ever
+# sends the key to its own project URL.
+#
+# Known limit: GitHub disables scheduled workflows in a public repo after 60 days
+# with no repository activity. A push to this repo resets that clock; if the repo
+# goes quiet that long, re-enable the workflow from the Actions tab.
+name: supabase-keepalive
+
+on:
+  schedule:
+    - cron: '17 3 * * *'   # 03:17 UTC daily (08:47 IST)
+  workflow_dispatch: {}
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping the project REST endpoint
+        env:
+          SUPABASE_URL: https://vreqexpevguunociqhqx.supabase.co
+          SUPABASE_PUBLISHABLE_KEY: sb_publishable_V-LfqTeaes-W7xFCnrjUsA_IXBNWESV
+        run: |
+          set -euo pipefail
+          code=$(curl -sS -m 20 -o /tmp/body -w '%{http_code}' \
+            "$SUPABASE_URL/rest/v1/" \
+            -H "apikey: $SUPABASE_PUBLISHABLE_KEY")
+          echo "HTTP $code"
+          head -c 300 /tmp/body || true
+          echo
+          case "$code" in
+            5*)
+              echo "::error::Supabase answered $code - the project may be paused or down"
+              exit 1
+              ;;
+            *)
+              echo "Project is awake."
+              ;;
+          esac
