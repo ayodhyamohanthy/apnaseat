@@ -104,6 +104,7 @@ jobs:
         run: npm run build --workspace seatswap-app
 
       - name: Assert the deploy target
+        id: target
         if: steps.tip.outputs.ok == 'true'
         run: |
           set -euo pipefail
@@ -116,8 +117,16 @@ jobs:
             exit 1
           fi
           test -f app/dist/cf/index.html || { echo "::error::app/dist/cf/index.html is missing"; exit 1; }
-          grep -q '/assets/index-' app/dist/cf/index.html || { echo "::error::the built shell references no entry chunk"; exit 1; }
-          echo "built entry: $(grep -o '/assets/index-[A-Za-z0-9_-]*\.js' app/dist/cf/index.html | head -1)"
+          # The built shell carries a NUL byte, so read it as text: grep alone calls
+          # it binary and prints nothing, which is how the first run of this
+          # workflow failed its own proof step after the upload had succeeded.
+          built="$(tr -d '\000' < app/dist/cf/index.html | grep -aoE '/assets/index-[A-Za-z0-9_-]+\.js' | head -1)"
+          if [ -z "$built" ]; then
+            echo "::error::the built shell references no entry chunk"
+            exit 1
+          fi
+          echo "built entry: $built"
+          echo "built=$built" >> "$GITHUB_OUTPUT"
 
       - name: Deploy to the apnaseat.tech Worker
         if: steps.tip.outputs.ok == 'true'
@@ -130,12 +139,12 @@ jobs:
         if: steps.tip.outputs.ok == 'true'
         run: |
           set -euo pipefail
-          built="$(grep -o '/assets/index-[A-Za-z0-9_-]*\.js' app/dist/cf/index.html | head -1)"
+          built='${{ steps.target.outputs.built }}'
           live=""
           attempt=1
           while [ "$attempt" -le 10 ]; do
             html="$(curl -fsS "$SITE/?deploy=${GITHUB_RUN_ID}&attempt=${attempt}" || true)"
-            live="$(printf '%s' "$html" | grep -o '/assets/index-[A-Za-z0-9_-]*\.js' | head -1 || true)"
+            live="$(printf '%s' "$html" | grep -aoE '/assets/index-[A-Za-z0-9_-]+\.js' | head -1 || true)"
             echo "attempt $attempt: built=$built live=${live:-<none>}"
             if [ "$built" = "$live" ]; then break; fi
             attempt=$((attempt + 1))
