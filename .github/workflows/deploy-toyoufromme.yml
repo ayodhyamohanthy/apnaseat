@@ -116,8 +116,15 @@ jobs:
             echo "::error::$WORKER_CONFIG no longer names the seatswap Worker - refusing to deploy."
             exit 1
           fi
-          if grep -qF 'berthbadlo' "$WORKER_CONFIG"; then
-            echo "::error::$WORKER_CONFIG mentions berthbadlo - that Worker serves apnaseat.tech and is deployed by deploy.yml. Refusing to deploy."
+          # Only the active name line counts: this file's comments name the other
+          # Worker on purpose, and a substring match on those refused to deploy.
+          names="$(grep -cE '^[[:space:]]*name[[:space:]]*=' "$WORKER_CONFIG" || true)"
+          if [ "$names" != "1" ]; then
+            echo "::error::$WORKER_CONFIG must carry exactly one name line, found $names - refusing to deploy."
+            exit 1
+          fi
+          if grep -qE '^[[:space:]]*name[[:space:]]*=[[:space:]]*"berthbadlo"' "$WORKER_CONFIG"; then
+            echo "::error::$WORKER_CONFIG names the berthbadlo Worker, which serves apnaseat.tech and is deployed by deploy.yml. Refusing to deploy."
             exit 1
           fi
           if ! grep -qF '71102e7a2d820fb4ca21119099163dfc' "$WORKER_CONFIG"; then
