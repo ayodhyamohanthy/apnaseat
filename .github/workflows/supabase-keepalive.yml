@@ -1,13 +1,13 @@
-# supabase-keepalive — stops the apnaseat Supabase project being paused for inactivity.
+# supabase-keepalive — stops the ApnaSeat Supabase projects being paused for inactivity.
 #
-# Supabase pauses free-tier projects after 7 days with no activity. This job makes
-# one real REST request a day, which Supabase counts as activity. Project: apnaseat
-# (ref vreqexpevguunociqhqx). It was paused on 2026-12-24 and took the live app down.
+# Supabase pauses free-tier projects after 7 days with no activity. The "apnaseat"
+# project (vreqexpevguunociqhqx) was paused on 2026-12-24. The live app talks to
+# "apnaseat-prod" (nyihwjwuuwlgabftvjvw), which is free tier too, so both are pinged
+# here: one real API request a day is activity, which is what stops the pause.
 #
-# The key below is the PUBLISHABLE key, which Supabase documents as safe to expose
-# publicly ("This key is safe to use in a browser if you have enabled Row Level
-# Security"). No secret or service-role key is used or stored here. It only ever
-# sends the key to its own project URL.
+# Both keys below are PUBLISHABLE keys, which Supabase documents as safe to expose
+# publicly ("safe to use in a browser if you have enabled Row Level Security"). No
+# secret or service-role key is used or stored here.
 #
 # Known limit: GitHub disables scheduled workflows in a public repo after 60 days
 # with no repository activity. A push to this repo resets that clock; if the repo
@@ -23,27 +23,37 @@ permissions: {}
 
 jobs:
   ping:
+    name: ping ${{ matrix.project }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - project: apnaseat-prod
+            url: https://nyihwjwuuwlgabftvjvw.supabase.co
+            key: sb_publishable_knVpA5-6pE69ZzqFizmamA_4mxrHVY5
+          - project: apnaseat
+            url: https://vreqexpevguunociqhqx.supabase.co
+            key: sb_publishable_V-LfqTeaes-W7xFCnrjUsA_IXBNWESV
     steps:
-      - name: Ping the project REST endpoint
+      - name: Request the project API
         env:
-          SUPABASE_URL: https://vreqexpevguunociqhqx.supabase.co
-          SUPABASE_PUBLISHABLE_KEY: sb_publishable_V-LfqTeaes-W7xFCnrjUsA_IXBNWESV
+          SUPABASE_URL: ${{ matrix.url }}
+          SUPABASE_KEY: ${{ matrix.key }}
         run: |
           set -euo pipefail
-          code=$(curl -sS -m 20 -o /tmp/body -w '%{http_code}' \
-            "$SUPABASE_URL/rest/v1/" \
-            -H "apikey: $SUPABASE_PUBLISHABLE_KEY")
-          echo "HTTP $code"
-          head -c 300 /tmp/body || true
-          echo
-          case "$code" in
-            5*)
-              echo "::error::Supabase answered $code - the project may be paused or down"
-              exit 1
-              ;;
-            *)
-              echo "Project is awake."
-              ;;
-          esac
+          auth=$(curl -sS -m 20 -o /tmp/auth -w '%{http_code}' \
+            "$SUPABASE_URL/auth/v1/health" -H "apikey: $SUPABASE_KEY")
+          echo "auth HTTP $auth"
+          cat /tmp/auth; echo
+          rest=$(curl -sS -m 20 -o /tmp/rest -w '%{http_code}' \
+            "$SUPABASE_URL/rest/v1/" -H "apikey: $SUPABASE_KEY")
+          echo "rest HTTP $rest"
+          head -c 200 /tmp/rest; echo
+          # A paused project has no DNS, so curl fails outright. A 200 from the auth
+          # service means the project is awake and the request just counted as activity.
+          if [ "$auth" != "200" ]; then
+            echo "::error::${{ matrix.project }} auth answered $auth - project may be paused or down"
+            exit 1
+          fi
