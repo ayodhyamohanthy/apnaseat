@@ -1,0 +1,163 @@
+name: deploy
+
+# Ships main to the Worker that actually serves apnaseat.tech.
+#
+# Target: Worker `berthbadlo`, account 71102e7a2d820fb4ca21119099163dfc, via
+# app/wrangler.berthbadlo.toml. NOT app/wrangler.toml — that file names the
+# `seatswap` Worker, which serves toyoufromme.website, a different property.
+# Debt: the Worker name is a leftover from the BerthBadlo rename. Renaming it
+# would break the apnaseat.tech custom-domain binding, so it stays.
+#
+# How it fires: only when a `green` run for a push to main completes green.
+# That is the whole gate — typecheck, full test suite, build/verify-dist and
+# collab-check passed on THIS commit, and the deploy checks out that same
+# commit. There is deliberately no workflow_dispatch and no push trigger of
+# its own: nothing can publish a commit that never ran the gates, and nobody
+# can deploy out of band. A green run for a pull request never deploys.
+#
+# If a newer commit lands while an older green run is still finishing, the
+# older run skips — the newer commit's own green run publishes it.
+#
+# Build inputs: the app inlines VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY at
+# build time. With them unset the build still succeeds and ships a local-first
+# bundle with no backend, so the deploy refuses to upload without them.
+
+on:
+  workflow_run:
+    workflows: [green]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-apnaseat
+  cancel-in-progress: false
+
+env:
+  WORKER_CONFIG: app/wrangler.berthbadlo.toml
+  WRANGLER_VERSION: 4.143.0
+  SITE: https://apnaseat.tech
+
+jobs:
+  deploy:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the commit green passed on
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 1
+
+      - name: Deploy only if that commit is still the tip of main
+        id: tip
+        run: |
+          set -euo pipefail
+          sha='${{ github.event.workflow_run.head_sha }}'
+          git fetch --no-tags --depth=1 origin main
+          tip="$(git rev-parse FETCH_HEAD)"
+          echo "green passed on $sha; main is $tip"
+          if [ "$sha" = "$tip" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::$sha is no longer the tip of main. The newer commit has its own green run, which will publish it; skipping."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Node
+        if: steps.tip.outputs.ok == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Require the public build inputs
+        if: steps.tip.outputs.ok == 'true'
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          set -euo pipefail
+          missing=""
+          if [ -z "${VITE_SUPABASE_URL}" ]; then missing="$missing VITE_SUPABASE_URL"; fi
+          if [ -z "${VITE_SUPABASE_ANON_KEY}" ]; then missing="$missing VITE_SUPABASE_ANON_KEY"; fi
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository variable(s):$missing. Without them the bundle ships with no backend. Set them under Settings -> Secrets and variables -> Actions -> Variables."
+            exit 1
+          fi
+          echo "build inputs present: url host $(printf '%s' "$VITE_SUPABASE_URL" | sed -E 's#^https?://([^/]+).*#\1#')"
+
+      - name: Install
+        if: steps.tip.outputs.ok == 'true'
+        run: npm ci
+
+      - name: Build
+        if: steps.tip.outputs.ok == 'true'
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+        run: npm run build --workspace seatswap-app
+
+      - name: Assert the deploy target
+        if: steps.tip.outputs.ok == 'true'
+        run: |
+          set -euo pipefail
+          if ! grep -qF 'name = "berthbadlo"' "$WORKER_CONFIG"; then
+            echo "::error::$WORKER_CONFIG no longer names the berthbadlo Worker - refusing to deploy."
+            exit 1
+          fi
+          if ! grep -qF '71102e7a2d820fb4ca21119099163dfc' "$WORKER_CONFIG"; then
+            echo "::error::$WORKER_CONFIG no longer names the expected account - refusing to deploy."
+            exit 1
+          fi
+          test -f app/dist/cf/index.html || { echo "::error::app/dist/cf/index.html is missing"; exit 1; }
+          grep -q '/assets/index-' app/dist/cf/index.html || { echo "::error::the built shell references no entry chunk"; exit 1; }
+          echo "built entry: $(grep -o '/assets/index-[A-Za-z0-9_-]*\.js' app/dist/cf/index.html | head -1)"
+
+      - name: Deploy to the apnaseat.tech Worker
+        if: steps.tip.outputs.ok == 'true'
+        working-directory: app
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx --yes "wrangler@${WRANGLER_VERSION}" deploy --config wrangler.berthbadlo.toml
+
+      - name: Prove the live site serves this build
+        if: steps.tip.outputs.ok == 'true'
+        run: |
+          set -euo pipefail
+          built="$(grep -o '/assets/index-[A-Za-z0-9_-]*\.js' app/dist/cf/index.html | head -1)"
+          live=""
+          attempt=1
+          while [ "$attempt" -le 10 ]; do
+            html="$(curl -fsS "$SITE/?deploy=${GITHUB_RUN_ID}&attempt=${attempt}" || true)"
+            live="$(printf '%s' "$html" | grep -o '/assets/index-[A-Za-z0-9_-]*\.js' | head -1 || true)"
+            echo "attempt $attempt: built=$built live=${live:-<none>}"
+            if [ "$built" = "$live" ]; then break; fi
+            attempt=$((attempt + 1))
+            sleep 6
+          done
+          if [ "$built" != "$live" ]; then
+            echo "::error::$SITE still serves ${live:-nothing}, expected $built"
+            exit 1
+          fi
+          curl -fsS "$SITE$live" -o /tmp/live.js
+          for marker in 'seatswap-reload-for-new-build' 'updateViaCache' 'controllerchange'; do
+            if ! grep -qF "$marker" /tmp/live.js; then
+              echo "::error::the live bundle is missing $marker"
+              exit 1
+            fi
+            echo "live bundle contains $marker"
+          done
+          {
+            echo "### apnaseat.tech deploy"
+            echo ""
+            echo "- commit: ${{ github.event.workflow_run.head_sha }}"
+            echo "- built entry chunk: \`$built\`"
+            echo "- live entry chunk: \`$live\`"
+            echo "- reload guard markers present in the served bundle: yes"
+          } >> "$GITHUB_STEP_SUMMARY"
