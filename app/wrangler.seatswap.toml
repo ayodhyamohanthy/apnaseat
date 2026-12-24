@@ -1,0 +1,25 @@
+# Legacy domain: toyoufromme.website — Worker `seatswap`, same account as
+# apnaseat.tech but a different script and a different custom domain.
+#
+# This is the SAME app on its older origin: the repo was `swap` -> `berthbadlo`
+# -> `apnaseat` (GitHub redirects the old names), and the product's first domain
+# was toyoufromme.website, served by this Worker. apnaseat.tech is served by
+# `berthbadlo` (see app/wrangler.berthbadlo.toml) and is deployed by
+# .github/workflows/deploy.yml. Neither file may name the other's Worker.
+#
+# Why this exists: on 2026-12-24 a hand deploy put a keyless build here — the
+# ApnaSeat bundle built without VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY, so
+# the old domain was serving the right app with no backend at all. This makes
+# the old domain ship the same build the current domain ships, on the same
+# terms, with no hand step.
+#
+# Not deleted, not redirected: existing visitors on this origin keep their
+# local data and their installed PWA. Whether the old domain should instead
+# redirect to apnaseat.tech is the founder's call, not a build detail.
+name = "seatswap"
+account_id = "71102e7a2d820fb4ca21119099163dfc"
+compatibility_date = "2026-09-01"
+
+[assets]
+directory = "./dist/cf"
+not_found_handling = "single-page-application"
